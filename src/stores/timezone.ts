@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia'
 import timezoneJson from '@/assets/timezone.json'
 import type { Timezone } from '@/interfaces'
+import { Temporal } from 'temporal-polyfill'
+import { convertDateTime, formatTimeAtOffset } from '@/utils/time'
 
 interface State {
   timezoneList: Map<string, Timezone> //key:code, value:Timezone
@@ -43,10 +45,10 @@ export const useTimezoneStore = defineStore({
     },
     updateTime() {
       const utcTImeList = new Map<string, Timezone>()
-      const t = new Date().getTime()
+      const now = Temporal.Now.instant()
 
       this.timezoneList.forEach((tz) => {
-        const timeStr = new Date(t + 60 * 60 * 1000 * tz.offset).toJSON().slice(0, 16)
+        const timeStr = formatTimeAtOffset(tz.offset, now)
 
         const params: {
           code: string
@@ -107,13 +109,9 @@ export const useTimezoneStore = defineStore({
     updateCompareTimezoneTime(selectedDateTime: string) {
       const utcTImeList = new Map<string, Timezone>()
 
-      const t = new Date(selectedDateTime).getTime()
       const offset = this.selectedTimezone.offset
-      const diff = new Date().getTimezoneOffset() * 60 * 1000
       this.compareTimezoneList.forEach((tz) => {
-        const timeStr = new Date(t + 60 * 60 * 1000 * (tz.offset - offset) - diff)
-          .toJSON()
-          .slice(0, 16)
+        const timeStr = convertDateTime(selectedDateTime, offset, tz.offset)
 
         const params: {
           code: string
