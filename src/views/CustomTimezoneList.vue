@@ -48,58 +48,80 @@ const OnCalClick = (): void => {
 
 <template>
   <section class="adj">
-    <tr>
-      <td style="width: 130px"><label for="timezone-ddl">Timezoneの選択</label></td>
-      <td>
-        <select
-          id="timezone-ddl"
-          v-model="selectedTimezone.code"
-          v-on:change="onDDLChange"
-          data-testid="test-timezone-ddl"
-        >
-          <option selected disabled value="">Timezone List</option>
-          <option v-for="[code, timezone] in timezoneList" v-bind:key="code" v-bind:value="code">
-            {{ timezone.region }}
-          </option>
-        </select>
-      </td>
-    </tr>
+    <table class="form-table">
+      <tbody>
+        <tr>
+          <td style="width: 130px"><label for="timezone-ddl">Timezoneの選択</label></td>
+          <td>
+            <select
+              id="timezone-ddl"
+              v-model="selectedTimezone.code"
+              v-on:change="onDDLChange"
+              data-testid="test-timezone-ddl"
+            >
+              <option selected disabled value="">Timezone List</option>
+              <option
+                v-for="[code, timezone] in timezoneList"
+                v-bind:key="code"
+                v-bind:value="code"
+              >
+                {{ timezone.region }}
+              </option>
+            </select>
+          </td>
+        </tr>
+      </tbody>
+    </table>
   </section>
   <section class="adj">
-    <tr>
-      <td style="width: 130px"><label for="datetime-local">日付の選択</label></td>
-      <td>
-        <input
-          id="datetime-local"
-          type="datetime-local"
-          v-on:change="onDatetimeChange"
-          data-testid="test-datetime-local"
-        /><span data-testid="selected-datetime" style="display: none">{{ selectedDatetime }}</span>
-      </td>
-    </tr>
+    <table class="form-table">
+      <tbody>
+        <tr>
+          <td style="width: 130px"><label for="datetime-local">日付の選択</label></td>
+          <td>
+            <input
+              id="datetime-local"
+              type="datetime-local"
+              v-on:change="onDatetimeChange"
+              data-testid="test-datetime-local"
+            /><span data-testid="selected-datetime" style="display: none">{{
+              selectedDatetime
+            }}</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
   </section>
-  <tr>
-    <td><SelectTZModal /></td>
-  </tr>
+  <table class="form-table">
+    <tbody>
+      <tr>
+        <td><SelectTZModal /></td>
+      </tr>
+    </tbody>
+  </table>
   <hr class="adj2" />
   <div class="adj3 center">
     <button class="cal" v-on:click="OnCalClick">時差計算</button>
   </div>
-  <table>
-    <tr>
-      <th>Country/Region</th>
-      <th>ISO3166</th>
-      <th>Timezone</th>
-      <th>UTC</th>
-      <th>Current Time</th>
-    </tr>
-    <tr v-for="[code, timezone] in compareTimezoneList" v-bind:key="code">
-      <td class="region">{{ timezone.region }}</td>
-      <td>{{ code }}</td>
-      <td>{{ timezone.timezone }}</td>
-      <td>{{ timezone.utc }}</td>
-      <td>{{ timezone.now }}</td>
-    </tr>
+  <table class="tz-table">
+    <thead>
+      <tr>
+        <th>Country/Region</th>
+        <th>ISO3166</th>
+        <th>Timezone</th>
+        <th>UTC</th>
+        <th>Current Time</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr v-for="[code, timezone] in compareTimezoneList" v-bind:key="code">
+        <td class="region">{{ timezone.region }}</td>
+        <td>{{ code }}</td>
+        <td>{{ timezone.timezone }}</td>
+        <td>{{ timezone.utc }}</td>
+        <td>{{ timezone.now }}</td>
+      </tr>
+    </tbody>
   </table>
 </template>
 
@@ -116,19 +138,22 @@ button.cal {
 button.cal:hover {
   opacity: 0.5;
 }
-table {
+.form-table {
+  border-spacing: 0;
+}
+.tz-table {
   text-align: left;
   border-collapse: collapse;
   width: 95%;
 }
-table > tr > th {
+.tz-table th {
   font-weight: bold;
 }
 th,
 td {
   padding: 0 0 0 1rem;
 }
-table > tr:hover td {
+.tz-table tbody tr:hover td {
   background-color: #80caff;
 }
 .adj {
