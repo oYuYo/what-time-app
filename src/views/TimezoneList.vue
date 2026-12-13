@@ -24,18 +24,16 @@ setInterval(
   <table v-else data-testid="tz-table">
     <thead>
       <tr>
-        <th>Country/Region</th>
-        <th>ISO3166</th>
-        <th>Timezone</th>
+        <th>Time Zone</th>
+        <th>Name</th>
         <th>UTC</th>
         <th>Current Time</th>
       </tr>
     </thead>
     <tbody>
-      <tr v-for="[code, timezone] in timezoneList" v-bind:key="code">
-        <td class="region">{{ timezone.region }}</td>
-        <td>{{ code }}</td>
-        <td>{{ timezone.timezone }}</td>
+      <tr v-for="[id, timezone] in timezoneList" v-bind:key="id">
+        <td class="tz-id">{{ id }}</td>
+        <td>{{ timezone.name }}</td>
         <td>{{ timezone.utc }}</td>
         <td>{{ timezone.now }}</td>
       </tr>
@@ -55,9 +53,6 @@ th {
 th,
 td {
   padding: 0 0 0 1rem;
-}
-.region {
-  /*border-left: solid 1rem #80CAFF;*/
 }
 tr:hover td {
   background-color: #80caff;

@@ -57,15 +57,15 @@ const open = ref(false)
         </button>
       </div>
       <div class="modal-body">
-        <div v-for="[code, timezone] in timezoneList" v-bind:key="code">
+        <div v-for="[id, timezone] in timezoneList" v-bind:key="id">
           <input
             type="checkbox"
-            v-bind:id="`inner-modal-${code}`"
-            v-bind:name="code"
-            v-bind:checked="compareTimezoneList.get(code) as unknown as boolean"
+            v-bind:id="`inner-modal-${id}`"
+            v-bind:name="id"
+            v-bind:checked="compareTimezoneList.has(id)"
             v-on:change="onCheckedChange"
           />
-          <label v-bind:for="`inner-modal-${code}`">{{ timezone.region }}</label>
+          <label v-bind:for="`inner-modal-${id}`" v-bind:title="timezone.name">{{ id }}</label>
         </div>
       </div>
     </div>

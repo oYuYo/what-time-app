@@ -1,53 +1,90 @@
 import { describe, test, expect } from 'vitest'
 import { Temporal } from 'temporal-polyfill'
-import timezoneJson from '@/assets/timezone.json'
-import { convertDateTime, formatTimeAtOffset, offsetToTimeZone } from '@/utils/time'
+import { convertDateTime, getTimeZoneIds, getTimeZoneName, getZonedTime } from '@/utils/time'
 
-const offsets = [...new Set(timezoneJson.timezones.timezone.map((tz) => tz.offset))]
+const at = (iso: string) => Temporal.Instant.from(iso)
 
 describe('utils/time.tsのテスト', () => {
-  test('offsetToTimeZone(): 時差をオフセット形式のIDに変換できるか', () => {
-    expect(offsetToTimeZone(0)).toBe('+00:00')
-    expect(offsetToTimeZone(9)).toBe('+09:00')
-    expect(offsetToTimeZone(5.75)).toBe('+05:45')
-    expect(offsetToTimeZone(-4.5)).toBe('-04:30')
-    expect(offsetToTimeZone(-11)).toBe('-11:00')
-    expect(offsetToTimeZone(13)).toBe('+13:00')
+  test('getTimeZoneIds(): IANA タイムゾーン ID の一覧を返し、先頭は UTC である', () => {
+    const ids = getTimeZoneIds()
+    expect(ids[0]).toBe('UTC')
+    expect(ids).toContain('Asia/Tokyo')
+    expect(ids).toContain('Europe/London')
+    expect(ids).toContain('America/New_York')
+    expect(new Set(ids).size).toBe(ids.length) //重複がない
   })
 
-  test('formatTimeAtOffset(): 指定した瞬間の各オフセットでの日時を返すか', () => {
-    const instant = Temporal.Instant.from('2023-11-09T13:53:27Z')
-    expect(formatTimeAtOffset(9, instant)).toBe('2023-11-09T22:53')
-    expect(formatTimeAtOffset(0, instant)).toBe('2023-11-09T13:53')
-    expect(formatTimeAtOffset(-11, instant)).toBe('2023-11-09T02:53')
-    expect(formatTimeAtOffset(5.75, instant)).toBe('2023-11-09T19:38')
-    expect(formatTimeAtOffset(13, instant)).toBe('2023-11-10T02:53')
+  test('getTimeZoneName(): 表示名を返す', () => {
+    expect(getTimeZoneName('Asia/Tokyo')).toBe('Japan Standard Time')
+    expect(getTimeZoneName('America/New_York')).toBe('Eastern Time')
   })
 
-  test('formatTimeAtOffset(): 全オフセットで従来のDate実装と同じ結果になるか', () => {
-    const epochMs = Date.UTC(2023, 10, 9, 13, 53, 27)
-    const instant = Temporal.Instant.fromEpochMilliseconds(epochMs)
-    for (const offset of offsets) {
-      const legacy = new Date(epochMs + 60 * 60 * 1000 * offset).toJSON().slice(0, 16)
-      expect(formatTimeAtOffset(offset, instant)).toBe(legacy)
-    }
+  test('getZonedTime(): サマータイムのない地域', () => {
+    const instant = at('2023-11-09T13:53:27Z')
+    expect(getZonedTime('Asia/Tokyo', instant)).toEqual({
+      now: '2023-11-09T22:53',
+      utc: '(UTC+09:00)'
+    })
+    expect(getZonedTime('UTC', instant)).toEqual({ now: '2023-11-09T13:53', utc: '(UTC+00:00)' })
+    expect(getZonedTime('Asia/Kathmandu', instant)).toEqual({
+      now: '2023-11-09T19:38',
+      utc: '(UTC+05:45)'
+    })
+    expect(getZonedTime('Pacific/Pago_Pago', instant)).toEqual({
+      now: '2023-11-09T02:53',
+      utc: '(UTC-11:00)'
+    })
   })
 
-  test('convertDateTime(): オフセット間で日時を変換できるか', () => {
-    expect(convertDateTime('2023-11-09T22:53', 9, 9)).toBe('2023-11-09T22:53')
-    expect(convertDateTime('2023-11-09T22:53', 9, 0)).toBe('2023-11-09T13:53')
-    expect(convertDateTime('2023-11-09T22:53', 0, 9)).toBe('2023-11-10T07:53')
-    expect(convertDateTime('2023-11-09T00:10', 5.75, -4.5)).toBe('2023-11-08T13:55')
+  test('getZonedTime(): サマータイムの開始前後（Europe/London, 2024-03-31 01:00Z）', () => {
+    expect(getZonedTime('Europe/London', at('2024-03-31T00:30Z'))).toEqual({
+      now: '2024-03-31T00:30',
+      utc: '(UTC+00:00)'
+    })
+    expect(getZonedTime('Europe/London', at('2024-03-31T01:30Z'))).toEqual({
+      now: '2024-03-31T02:30',
+      utc: '(UTC+01:00)'
+    })
   })
 
-  test('convertDateTime(): 全オフセットの組み合わせで従来のDate実装（UTC基準）と同じ結果になるか', () => {
-    const dateTime = '2023-11-09T22:53'
-    const baseMs = Date.parse(`${dateTime}:00Z`)
-    for (const from of offsets) {
-      for (const to of offsets) {
-        const legacy = new Date(baseMs + 60 * 60 * 1000 * (to - from)).toJSON().slice(0, 16)
-        expect(convertDateTime(dateTime, from, to)).toBe(legacy)
-      }
-    }
+  test('getZonedTime(): サマータイムの終了前後（America/New_York, 2024-11-03 06:00Z）', () => {
+    expect(getZonedTime('America/New_York', at('2024-11-03T05:30Z'))).toEqual({
+      now: '2024-11-03T01:30',
+      utc: '(UTC-04:00)'
+    })
+    expect(getZonedTime('America/New_York', at('2024-11-03T06:30Z'))).toEqual({
+      now: '2024-11-03T01:30',
+      utc: '(UTC-05:00)'
+    })
+  })
+
+  test('convertDateTime(): 同じタイムゾーン同士では日時が変わらない', () => {
+    expect(convertDateTime('2023-11-09T22:53', 'Asia/Tokyo', 'Asia/Tokyo')).toEqual({
+      now: '2023-11-09T22:53',
+      utc: '(UTC+09:00)'
+    })
+  })
+
+  test('convertDateTime(): 指定日時の時点のサマータイムが反映される', () => {
+    //冬: London は UTC+0
+    expect(convertDateTime('2024-01-15T09:00', 'Asia/Tokyo', 'Europe/London')).toEqual({
+      now: '2024-01-15T00:00',
+      utc: '(UTC+00:00)'
+    })
+    //夏: London は UTC+1
+    expect(convertDateTime('2024-07-15T09:00', 'Asia/Tokyo', 'Europe/London')).toEqual({
+      now: '2024-07-15T01:00',
+      utc: '(UTC+01:00)'
+    })
+    //変換元がサマータイム中
+    expect(convertDateTime('2024-07-15T12:00', 'America/New_York', 'Asia/Tokyo')).toEqual({
+      now: '2024-07-16T01:00',
+      utc: '(UTC+09:00)'
+    })
+    //分単位のオフセット
+    expect(convertDateTime('2023-11-09T00:10', 'Asia/Kathmandu', 'UTC')).toEqual({
+      now: '2023-11-08T18:25',
+      utc: '(UTC+00:00)'
+    })
   })
 })

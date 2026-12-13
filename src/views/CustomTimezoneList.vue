@@ -55,17 +55,13 @@ const OnCalClick = (): void => {
           <td>
             <select
               id="timezone-ddl"
-              v-model="selectedTimezone.code"
+              v-model="selectedTimezone.id"
               v-on:change="onDDLChange"
               data-testid="test-timezone-ddl"
             >
               <option selected disabled value="">Timezone List</option>
-              <option
-                v-for="[code, timezone] in timezoneList"
-                v-bind:key="code"
-                v-bind:value="code"
-              >
-                {{ timezone.region }}
+              <option v-for="id in timezoneList.keys()" v-bind:key="id" v-bind:value="id">
+                {{ id }}
               </option>
             </select>
           </td>
@@ -106,18 +102,16 @@ const OnCalClick = (): void => {
   <table class="tz-table">
     <thead>
       <tr>
-        <th>Country/Region</th>
-        <th>ISO3166</th>
-        <th>Timezone</th>
+        <th>Time Zone</th>
+        <th>Name</th>
         <th>UTC</th>
         <th>Current Time</th>
       </tr>
     </thead>
     <tbody>
-      <tr v-for="[code, timezone] in compareTimezoneList" v-bind:key="code">
-        <td class="region">{{ timezone.region }}</td>
-        <td>{{ code }}</td>
-        <td>{{ timezone.timezone }}</td>
+      <tr v-for="[id, timezone] in compareTimezoneList" v-bind:key="id">
+        <td class="tz-id">{{ id }}</td>
+        <td>{{ timezone.name }}</td>
         <td>{{ timezone.utc }}</td>
         <td>{{ timezone.now }}</td>
       </tr>

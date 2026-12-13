@@ -1,14 +1,39 @@
 import { defineStore } from 'pinia'
-import timezoneJson from '@/assets/timezone.json'
 import type { Timezone } from '@/interfaces'
 import { Temporal } from 'temporal-polyfill'
-import { convertDateTime, formatTimeAtOffset } from '@/utils/time'
+import { convertDateTime, getTimeZoneIds, getTimeZoneName, getZonedTime } from '@/utils/time'
 
 interface State {
-  timezoneList: Map<string, Timezone> //key:code, value:Timezone
+  timezoneList: Map<string, Timezone> //key:IANA time zone ID, value:Timezone
   selectedTimezone: Timezone
   isLoading: boolean
   compareTimezoneList: Map<string, Timezone>
+}
+
+const emptyTimezone = (): Timezone => ({ id: '', name: '', utc: '', now: '' })
+
+//IANA ID から Timezone を作る（utc は現在時刻時点のもの）
+const createTimezone = (id: string): Timezone => {
+  return { id, name: getTimeZoneName(id), utc: getZonedTime(id).utc, now: '' }
+}
+
+//localStorage の値が現行形式の Timezone か（旧形式は国コードの code を持ち id を持たない）
+const isValidTimezone = (value: unknown, validIds: Set<string>): value is Timezone => {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as Timezone).id === 'string' &&
+    validIds.has((value as Timezone).id)
+  )
+}
+
+const parseJSON = (str: string | null): unknown => {
+  if (str === null) return undefined
+  try {
+    return JSON.parse(str)
+  } catch {
+    return undefined
+  }
 }
 
 /*
@@ -21,15 +46,7 @@ export const useTimezoneStore = defineStore({
   state: (): State => {
     return {
       timezoneList: new Map<string, Timezone>(),
-      selectedTimezone: {
-        code: '',
-        region: '',
-        timezone: '',
-        utc: '',
-        offset: 0,
-        description: '',
-        now: ''
-      },
+      selectedTimezone: emptyTimezone(),
       isLoading: true,
       compareTimezoneList: new Map<string, Timezone>()
     }
@@ -37,46 +54,33 @@ export const useTimezoneStore = defineStore({
   getters: {},
   actions: {
     prepareTImezoneList() {
-      const timezoneList = timezoneJson.timezones.timezone
-      timezoneList.forEach((tz) => {
-        this.timezoneList.set(tz.code, tz as Timezone)
-      })
       this.isLoading = true
+      if (this.timezoneList.size > 0) return //一覧は一度だけ作る
+      getTimeZoneIds().forEach((id) => {
+        this.timezoneList.set(id, createTimezone(id))
+      })
     },
     updateTime() {
       const utcTImeList = new Map<string, Timezone>()
       const now = Temporal.Now.instant()
 
       this.timezoneList.forEach((tz) => {
-        const timeStr = formatTimeAtOffset(tz.offset, now)
-
-        const params: {
-          code: string
-          region: string
-          timezone: string
-          utc: string
-          offset: number
-          description: string
-          now: string
-        } = {
-          code: tz.code,
-          region: tz.region,
-          timezone: tz.timezone,
-          utc: tz.utc,
-          offset: tz.offset,
-          description: tz.description,
-          now: timeStr
-        }
-        utcTImeList.set(tz.code, params)
+        utcTImeList.set(tz.id, { ...tz, ...getZonedTime(tz.id, now) })
       })
       this.timezoneList = utcTImeList
       this.isLoading = false
     },
-    //localstorageから取得する
+    //localstorageから取得する（旧形式・不正な値は破棄する）
     getSelectedTimezone(): void {
-      const selectedTimezoneJSON = localStorage.getItem('selectedTimezone')
-      if (selectedTimezoneJSON != undefined) {
-        this.selectedTimezone = JSON.parse(selectedTimezoneJSON)
+      const value = parseJSON(localStorage.getItem('selectedTimezone'))
+      if (value === undefined) return
+
+      const validIds = new Set(getTimeZoneIds())
+      if (isValidTimezone(value, validIds)) {
+        this.selectedTimezone = createTimezone(value.id)
+      } else {
+        localStorage.removeItem('selectedTimezone')
+        this.selectedTimezone = emptyTimezone()
       }
     },
     //localstorageへセットする
@@ -85,52 +89,48 @@ export const useTimezoneStore = defineStore({
       const selectedTimezoneJSON = JSON.stringify(timezone)
       localStorage.setItem('selectedTimezone', selectedTimezoneJSON)
     },
-    //localstorageから比較対象のtimezone listを取得する
+    //localstorageから比較対象のtimezone listを取得する（旧形式・不正な値は破棄する）
     getCompareTimezoneList(): void {
-      let compareTimezoneList = new Map<string, Timezone>()
-      const compareTimezoneListJSONStr = localStorage.getItem('compareTimezoneList')
+      const compareTimezoneList = new Map<string, Timezone>()
+      const value = parseJSON(localStorage.getItem('compareTimezoneList'))
+      const entries: unknown[] = Array.isArray(value) ? value : []
 
-      if (compareTimezoneListJSONStr != undefined) {
-        const compareTimezoneListJSON = JSON.parse(compareTimezoneListJSONStr)
-        compareTimezoneList = new Map<string, Timezone>(compareTimezoneListJSON)
-      }
+      const validIds = new Set(getTimeZoneIds())
+      entries.forEach((entry) => {
+        const tz = Array.isArray(entry) ? entry[1] : undefined
+        if (isValidTimezone(tz, validIds)) {
+          compareTimezoneList.set(tz.id, createTimezone(tz.id))
+        }
+      })
       this.compareTimezoneList = compareTimezoneList
+
+      //破棄した値があれば保存し直す
+      if (
+        value !== undefined &&
+        (!Array.isArray(value) || compareTimezoneList.size !== entries.length)
+      ) {
+        this.saveCompareTimezoneList()
+      }
     },
     //localstorageへ比較対象のtimezone listをセットする
-    setCompareTimezoneList(code: string, checked: boolean, timezone: Timezone): void {
+    setCompareTimezoneList(id: string, checked: boolean, timezone: Timezone): void {
       if (checked) {
-        this.compareTimezoneList.set(code, timezone)
+        this.compareTimezoneList.set(id, timezone)
       } else {
-        this.compareTimezoneList.delete(code)
+        this.compareTimezoneList.delete(id)
       }
+      this.saveCompareTimezoneList()
+    },
+    saveCompareTimezoneList(): void {
       const compareTimezoneListJSONStr = JSON.stringify([...this.compareTimezoneList])
       localStorage.setItem('compareTimezoneList', compareTimezoneListJSONStr)
     },
     updateCompareTimezoneTime(selectedDateTime: string) {
       const utcTImeList = new Map<string, Timezone>()
 
-      const offset = this.selectedTimezone.offset
+      const fromId = this.selectedTimezone.id
       this.compareTimezoneList.forEach((tz) => {
-        const timeStr = convertDateTime(selectedDateTime, offset, tz.offset)
-
-        const params: {
-          code: string
-          region: string
-          timezone: string
-          utc: string
-          offset: number
-          description: string
-          now: string
-        } = {
-          code: tz.code,
-          region: tz.region,
-          timezone: tz.timezone,
-          utc: tz.utc,
-          offset: tz.offset,
-          description: tz.description,
-          now: timeStr
-        }
-        utcTImeList.set(tz.code, params)
+        utcTImeList.set(tz.id, { ...tz, ...convertDateTime(selectedDateTime, fromId, tz.id) })
       })
       this.compareTimezoneList = utcTImeList
     }
