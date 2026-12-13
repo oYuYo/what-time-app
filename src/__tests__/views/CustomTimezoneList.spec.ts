@@ -16,9 +16,9 @@ describe('CustomTimezoneList.vueのテスト', () => {
   test('onDDLChangeイベントのテスト', async () => {
     const wrapper = shallowMount(CustomTimezoneList)
     const selectTag = wrapper.find(`[data-testid="test-timezone-ddl"]`) as any //Property 'element' does not exist on type 'HTMLElement'.というエラーを避けるため
-    await selectTag.setValue('JP')
-    expect(selectTag.element.value).toBe('JP')
-    expect(store.selectedTimezone).toEqual(store.timezoneList.get('JP') as Timezone)
+    await selectTag.setValue('Asia/Tokyo')
+    expect(selectTag.element.value).toBe('Asia/Tokyo')
+    expect(store.selectedTimezone).toEqual(store.timezoneList.get('Asia/Tokyo') as Timezone)
   })
   test('onDatetimeChangeイベントのテスト', async () => {
     const expected = '2023-11-10T14:00'
