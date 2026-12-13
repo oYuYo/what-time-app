@@ -22,20 +22,24 @@ setInterval(
 <template>
   <p v-if="isLoading">一覧を表示中...</p>
   <table v-else data-testid="tz-table">
-    <tr>
-      <th>Country/Region</th>
-      <th>ISO3166</th>
-      <th>Timezone</th>
-      <th>UTC</th>
-      <th>Current Time</th>
-    </tr>
-    <tr v-for="[code, timezone] in timezoneList" v-bind:key="code">
-      <td class="region">{{ timezone.region }}</td>
-      <td>{{ code }}</td>
-      <td>{{ timezone.timezone }}</td>
-      <td>{{ timezone.utc }}</td>
-      <td>{{ timezone.now }}</td>
-    </tr>
+    <thead>
+      <tr>
+        <th>Country/Region</th>
+        <th>ISO3166</th>
+        <th>Timezone</th>
+        <th>UTC</th>
+        <th>Current Time</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr v-for="[code, timezone] in timezoneList" v-bind:key="code">
+        <td class="region">{{ timezone.region }}</td>
+        <td>{{ code }}</td>
+        <td>{{ timezone.timezone }}</td>
+        <td>{{ timezone.utc }}</td>
+        <td>{{ timezone.now }}</td>
+      </tr>
+    </tbody>
   </table>
 </template>
 
