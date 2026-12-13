@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "pinia": "^2.1.7",
+    "temporal-polyfill": "^1.0.9",
     "vue": "^3.5.47",
     "vue-router": "^4.2.5"
   },
